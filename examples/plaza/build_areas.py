@@ -180,7 +180,7 @@ def make_sensors(nodes, width, height, buildings, trails, rng):
         selected = max(range(len(views)), key=lambda index: coverage(views[index]))
         chosen.append(views.pop(selected))
     return [
-        dict(id=chr(65 + i), position=np.round(center, 2).tolist(), heading=heading,
+        dict(id=str(i + 1), position=np.round(center, 2).tolist(), heading=heading,
              angle=80, outline=np.round(outline, 2).tolist())
         for i, (_, center, heading, outline) in enumerate(chosen)
     ]

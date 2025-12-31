@@ -1,8 +1,13 @@
 "use strict";
 
 globalThis.PlazaSimulation = (() => {
-  const minutes = 615;
+  const startHour = 9;
+  const minutes = 12 * 60;
   const seconds = minutes * 60 - 1;
+  const profiles = {
+    midday: { seed: 1357, peaks: [[195, 40, 50], [480, 72, 12]] },
+    evening: { seed: 2017, peaks: [[205, 68, 13], [560, 52, 51]] }
+  };
   const sampleOffsets = [0, 15, 30, 45];
   const cache = new WeakMap();
 
@@ -79,25 +84,26 @@ globalThis.PlazaSimulation = (() => {
     return Math.exp(-0.5 * ((minute - center) / spread) ** 2);
   }
 
-  function arrivalRate(area, friday, minute, reference) {
+  function arrivalRate(area, profile, minute, reference) {
     const shift = reference ? 6 : 0;
     const phase = (area.seed % 19) - 9;
     const t = minute - shift - phase;
-    const daytime = friday ? 48 * pulse(t, 123, 34) + 12 * pulse(t, 202, 45) :
-      22 * pulse(t, 183, 67);
-    const evening = 26 * pulse(t, 471, 44) + 13 * pulse(t, 548, 32);
-    return (23 + daytime + evening) * (reference ? 1.04 : 1);
+    let rate = 24 + 9 * pulse(t, 73, 43);
+    for (const [center, spread, strength] of profile.peaks) {
+      rate += strength * pulse(t, center, spread);
+    }
+    return rate * (reference ? 1.04 : 1);
   }
 
-  function buildSession(area, day, reference = false) {
-    const friday = day === "friday";
-    const random = randomGenerator(area.seed + (friday ? 8507 : 12301) + (reference ? 4789 : 0));
+  function buildSession(area, scenario, reference = false) {
+    const profile = profiles[scenario];
+    const random = randomGenerator(area.seed + profile.seed + (reference ? 4789 : 0));
     const map = geometry(area);
     const active = Array.from({ length: minutes }, () => []);
     let nextId = 0;
 
     for (let minute = -12; minute < minutes; minute++) {
-      const rate = arrivalRate(area, friday, minute, reference);
+      const rate = arrivalRate(area, profile, minute, reference);
       const arrivals = Math.round(rate * (0.77 + 0.46 * random()));
       for (let i = 0; i < arrivals; i++) {
         const wanders = random() < 0.18;
@@ -154,5 +160,5 @@ globalThis.PlazaSimulation = (() => {
     return result;
   }
 
-  return { minutes, seconds, buildSession, snapshot, minuteMean, series, inView };
+  return { startHour, minutes, seconds, buildSession, snapshot, minuteMean, series, inView };
 })();

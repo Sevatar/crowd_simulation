@@ -4,15 +4,19 @@ Animate individual pedestrians around obstacles and compare crowd flow across vi
 
 ## Quba Avenue, Madinah
 
-![Quba Avenue simulation with map, pedestrians, camera views, and six time series](examples/plaza/quba-avenue.png)
+[![Animated Quba Avenue dashboard showing pedestrians, virtual camera views, and six live count charts](examples/plaza/quba-avenue.gif)](examples/plaza/index.html#quba-avenue)
 
-Open [the map explorer](examples/plaza/index.html#quba-avenue) from your local checkout in a modern browser. It runs offline. Choose a location and a Friday or Saturday scenario, then play, change speed, or drag the time slider. Click a camera on the map or in the right panel to highlight its field of view. Each camera shows its live headcount, running minute mean, and a reference curve, with fixed axes when switching days.
+The dashboard shows the midday surge across all six camera views.
 
 ## Grand Mosque west forecourt, Makkah
 
-![Grand Mosque west forecourt simulation with a shared crowd, six virtual camera views, and minute-average plots](examples/plaza/haram-west.png)
+[![Close-up animation of pedestrians walking through the Grand Mosque west forecourt and its virtual camera views](examples/plaza/haram-west.gif)](examples/plaza/index.html#haram-west)
 
-[Open the Makkah example in your local checkout](examples/plaza/index.html#haram-west).
+The map close-up follows the evening surge at a slower playback speed.
+
+## Run locally
+
+Open [the map explorer](examples/plaza/index.html#quba-avenue) from your local checkout in a modern browser. It runs offline. Select a location and a synthetic demand scenario, then play, change speed, or drag the time slider. Click a numbered camera to highlight its field of view. Each camera shows its live headcount, running minute mean, and a reference curve, with fixed axes across scenarios.
 
 ## All locations
 
@@ -23,7 +27,7 @@ The map explorer includes five locations.
 | Madinah | Quba Avenue, Prophet’s Mosque north forecourt |
 | Makkah | Grand Mosque west forecourt, Ajyad south approach, Al-Marwah approach |
 
-Each scenario runs from 11:00 through 21:14. A shared crowd follows wall-checked routes and some pedestrians wander within a small walkable region. A camera counts each pedestrian whose current position lies inside its virtual footprint. Minute means use four snapshots spaced 15 seconds apart. The reference is a second simulated run with its own seed and arrival profile. Pedestrians, camera placements, and arrival rates are synthetic.
+Each scenario simulates 12 hours of activity from 09:00 to 21:00. A shared crowd follows wall-checked routes and some pedestrians wander within a small walkable region. A camera counts each pedestrian whose current position lies inside its virtual footprint. Minute means use four snapshots spaced 15 seconds apart. The reference is a second simulated run with its own seed and arrival profile. Pedestrians, camera placements, and arrival rates are synthetic.
 
 The original [sandbox](index.html) is available alongside the map explorer.
 

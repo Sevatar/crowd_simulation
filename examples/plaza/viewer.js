@@ -4,14 +4,15 @@
   const sim = PlazaSimulation;
   const get = id => document.getElementById(id);
   const place = get("place");
-  const day = get("day");
+  const scenario = get("scenario");
   const speed = get("speed");
   const slider = get("time");
   const play = get("play");
   const map = get("map");
   const mapLayer = document.createElement("canvas");
   const cache = new Map();
-  const startSecond = 129 * 60;
+  const startSecond = (12 - sim.startHour) * 3600;
+  const timelineEnd = sim.minutes * 60;
   const colors = { mean: "#ae501d", reference: "#5d7795", grid: "#dce3dc", text: "#475c50" };
 
   let area;
@@ -172,8 +173,9 @@
     frameSize(chart.cursor);
     const { left, right, top, bottom } = chartLayout(width, height);
     const maximum = axes[index];
-    chart.cursor.setAttribute("aria-description", "11:00 to 21:14, 0 to " + maximum + " people");
-    const px = minute => left + (right - left) * minute / (sim.minutes - 1);
+    chart.cursor.setAttribute("aria-description",
+      formatClock(0, false) + " to " + formatClock(timelineEnd, false) + ", 0 to " + maximum + " people");
+    const px = minute => left + (right - left) * minute / sim.minutes;
     const py = value => bottom - (bottom - top) * value / maximum;
     context.font = "9px system-ui";
     context.strokeStyle = colors.grid;
@@ -189,13 +191,13 @@
       context.fillText(count, left - 4, y);
     }
     context.textAlign = "center";
-    for (const minute of [0, 180, 360, 614]) {
+    for (const minute of [0, sim.minutes / 4, sim.minutes / 2, 3 * sim.minutes / 4, sim.minutes]) {
       const x = px(minute);
       context.beginPath();
       context.moveTo(x, top);
       context.lineTo(x, bottom);
       context.stroke();
-      context.fillText(formatClock(minute * 60, false), x + (minute === 614 ? -8 : 0), bottom + 9);
+      context.fillText(formatClock(minute * 60, false), x + (minute === sim.minutes ? -8 : 0), bottom + 9);
     }
 
     function trace(values, color, dashed = false) {
@@ -216,7 +218,7 @@
 
   function formatClock(time, includeSeconds = true) {
     const whole = Math.floor(time);
-    const parts = [11 + Math.floor(whole / 3600), Math.floor(whole / 60) % 60];
+    const parts = [sim.startHour + Math.floor(whole / 3600), Math.floor(whole / 60) % 60];
     if (includeSeconds) parts.push(whole % 60);
     return parts.map(item => String(item).padStart(2, "0")).join(":");
   }
@@ -239,7 +241,7 @@
       const height = canvas.clientHeight;
       const context = canvas.getContext("2d");
       const { left, right, top, bottom } = chartLayout(width, height);
-      const x = left + (right - left) * Math.min(1, clock / ((sim.minutes - 1) * 60));
+      const x = left + (right - left) * clock / timelineEnd;
       context.clearRect(0, 0, width, height);
       context.strokeStyle = "#325f4d";
       context.beginPath();
@@ -283,7 +285,7 @@
       cursor.addEventListener("click", event => {
         const { left, right } = chartLayout(cursor.clientWidth, cursor.clientHeight);
         const fraction = (event.offsetX - left) / (right - left);
-        chooseTime(Math.round(fraction * (sim.minutes - 1)) * 60);
+        chooseTime(Math.round(fraction * sim.minutes) * 60);
       });
       return { root, button, count, mean, ref, background, cursor };
     });
@@ -293,14 +295,14 @@
   function dataForArea() {
     if (cache.has(area.id)) return cache.get(area.id);
     const data = {};
-    for (const weekday of ["friday", "saturday"]) {
-      const simulated = sim.buildSession(area, weekday);
-      const reference = sim.series(sim.buildSession(area, weekday, true));
-      data[weekday] = { simulated, reference, means: sim.series(simulated) };
+    for (const { value } of scenario.options) {
+      const simulated = sim.buildSession(area, value);
+      const reference = sim.series(sim.buildSession(area, value, true));
+      data[value] = { simulated, reference, means: sim.series(simulated) };
     }
     data.axes = area.sensors.map((_, i) => {
-      const candidates = [data.friday, data.saturday].flatMap(date => [
-        ...date.reference[i], ...date.means[i]
+      const candidates = Object.values(data).flatMap(run => [
+        ...run.reference[i], ...run.means[i]
       ]);
       return Math.max(4, 2 * Math.ceil(Math.max(...candidates) / 2));
     });
@@ -324,7 +326,7 @@
     }
     const data = dataForArea();
     axes = data.axes;
-    session = data[day.value];
+    session = data[scenario.value];
     resize();
   }
 
@@ -352,8 +354,10 @@
   const requested = location.hash.slice(1);
   place.value = PLAZA_AREAS.some(scene => scene.id === requested) ? requested : "quba-avenue";
   slider.max = sim.seconds;
+  get("first-time").textContent = formatClock(0, false);
+  get("last-time").textContent = formatClock(timelineEnd, false);
   place.addEventListener("change", showArea);
-  day.addEventListener("change", showArea);
+  scenario.addEventListener("change", showArea);
   slider.addEventListener("input", () => chooseTime(+slider.value));
   play.addEventListener("click", () => {
     if (clock >= sim.seconds) chooseTime(0);
