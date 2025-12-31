@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedestrian Flow Explorer</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="areas.js" defer></script>
+  <script src="simulation.js" defer></script>
+  <script src="viewer.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div>
+        <a class="home" href="../../index.html">← Crowd Simulation</a>
+        <h1>Pedestrian Flow Explorer</h1>
+        <p>Synthetic crowds in five real places</p>
+      </div>
+      <div class="selectors">
+        <label>Location <select id="place"></select></label>
+        <label>Day <select id="day">
+          <option value="friday">Friday</option>
+          <option value="saturday">Saturday</option>
+        </select></label>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <section class="panel map-panel" aria-labelledby="area-name">
+        <div class="panel-head">
+          <div>
+            <h2 id="area-name"></h2>
+            <p id="area-description"></p>
+          </div>
+          <div class="crowd-stat"><strong id="active-count">—</strong><span>Walking now</span></div>
+        </div>
+        <div class="map-wrap">
+          <canvas id="map" aria-label="Map with animated pedestrians and virtual camera views"></canvas>
+          <div class="map-legend">
+            <span><i class="key walker"></i>Pedestrian</span>
+            <span><i class="key view"></i>Virtual view</span>
+          </div>
+          <a class="attribution" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+        </div>
+        <div class="player">
+          <button type="button" id="play">Pause</button>
+          <label class="speed">Speed <select id="speed">
+            <option value="1">1×</option>
+            <option value="12" selected>12×</option>
+            <option value="60">60×</option>
+            <option value="360">360×</option>
+          </select></label>
+          <label class="scrubber">
+            <span class="sr-only">Time of day</span>
+            <input id="time" type="range" min="0" max="36899" step="1">
+            <span class="time-scale"><span>11:00</span><span>21:14</span></span>
+          </label>
+          <output id="clock" for="time">13:09:00</output>
+        </div>
+      </section>
+
+      <section class="panel sensing" aria-labelledby="views-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="views-title">Camera counts</h2>
+            <p>People visible at the current time</p>
+          </div>
+        </div>
+        <div class="series-legend">
+          <span><i class="key mean"></i>Simulated minute mean</span>
+          <span><i class="key reference"></i>Synthetic reference</span>
+        </div>
+        <div id="charts"></div>
+      </section>
+    </div>
+    <footer>Virtual cameras count the same simulated pedestrians. The comparison curves come from a second synthetic run.</footer>
+  </main>
+</body>
+</html>
