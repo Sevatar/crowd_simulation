@@ -8,7 +8,6 @@ globalThis.PlazaSimulation = (() => {
     midday: { seed: 1357, peaks: [[195, 40, 50], [480, 72, 12]] },
     evening: { seed: 2017, peaks: [[205, 68, 13], [560, 52, 51]] }
   };
-  const sampleOffsets = [0, 15, 30, 45];
   const cache = new WeakMap();
 
   function randomGenerator(seed) {
@@ -29,6 +28,41 @@ globalThis.PlazaSimulation = (() => {
     return { points, distances, length: distances.at(-1) };
   }
 
+  function coverageGrid(area, sensors) {
+    const columns = Math.ceil(area.width) + 1;
+    const rows = Math.ceil(area.height) + 1;
+    const inside = new Uint8Array(columns * rows);
+    const boundary = new Uint8Array(inside.length);
+    sensors.forEach((sensor, i) => {
+      const bit = 1 << i;
+      const outline = sensor.outline;
+      for (let j = 0; j < outline.length; j++) {
+        const [ax, ay] = outline[j];
+        const [bx, by] = outline[(j + 1) % outline.length];
+        const low = Math.min(ay, by);
+        const high = Math.max(ay, by);
+        for (let y = Math.floor(low); y <= Math.floor(high); y++) {
+          const atTop = ay === by ? ax : ax + (bx - ax) * (Math.max(y, low) - ay) / (by - ay);
+          const atBottom = ay === by ? bx : ax + (bx - ax) * (Math.min(y + 1, high) - ay) / (by - ay);
+          const left = Math.max(0, Math.floor(Math.min(atTop, atBottom) - 1e-9));
+          const right = Math.min(columns - 1, Math.floor(Math.max(atTop, atBottom) + 1e-9));
+          for (let x = left; x <= right; x++) {
+            boundary[y * columns + x] |= bit;
+          }
+        }
+      }
+      // Every interior point of a cell untouched by the outline has the same membership.
+      const [left, top, right, bottom] = sensor.bounds.map(Math.floor);
+      for (let y = top; y <= bottom; y++) {
+        for (let x = left; x <= right; x++) {
+          const cell = y * columns + x;
+          if (!(boundary[cell] & bit) && inView(sensor, x + .5, y + .5)) inside[cell] |= bit;
+        }
+      }
+    });
+    return { columns, inside, boundary };
+  }
+
   function geometry(area) {
     if (cache.has(area)) return cache.get(area);
     const sensors = area.sensors.map(sensor => {
@@ -42,7 +76,8 @@ globalThis.PlazaSimulation = (() => {
     const result = {
       routes: area.routes.map(measure).filter(route => route.length > 1),
       wander: area.wander.map(measure).filter(route => route.length > 1),
-      sensors
+      sensors,
+      coverage: coverageGrid(area, sensors)
     };
     cache.set(area, result);
     return result;
@@ -118,47 +153,52 @@ globalThis.PlazaSimulation = (() => {
         for (let m = first; m <= last; m++) active[m].push(walker);
       }
     }
-    return { active, sensors: map.sensors };
+    return { active, sensors: map.sensors, coverage: map.coverage };
   }
 
   function snapshot(session, t, withPeople = false) {
     const time = Math.max(0, Math.min(seconds, t));
     const counts = new Array(session.sensors.length).fill(0);
     const people = withPeople ? [] : null;
+    const { columns, inside, boundary } = session.coverage;
     for (const walker of session.active[Math.floor(time / 60)]) {
       if (walker.born > time || walker.end <= time) continue;
       const [x, y] = position(walker, time);
-      let mask = 0;
-      for (let i = 0; i < session.sensors.length; i++) {
-        if (inView(session.sensors[i], x, y)) {
-          counts[i]++;
-          mask |= 1 << i;
-        }
+      const cell = Math.floor(y) * columns + Math.floor(x);
+      let mask = inside[cell] ?? 0;
+      for (let pending = boundary[cell]; pending; pending &= pending - 1) {
+        const bit = pending & -pending;
+        if (inView(session.sensors[31 - Math.clz32(bit)], x, y)) mask |= bit;
+      }
+      for (let visible = mask; visible; visible &= visible - 1) {
+        counts[31 - Math.clz32(visible & -visible)]++;
       }
       if (people) people.push({ x, y, mask, id: walker.id, wanders: walker.wanders });
     }
     return { counts, people };
   }
 
-  function minuteMean(session, minute, through = 59) {
-    const means = new Array(session.sensors.length).fill(0);
-    let samples = 0;
-    for (const offset of sampleOffsets) {
-      if (offset > through) break;
-      const { counts } = snapshot(session, 60 * minute + offset);
-      counts.forEach((count, i) => { means[i] += count; });
-      samples++;
-    }
-    return means.map(mean => mean / samples);
-  }
-
   function series(session) {
-    const result = session.sensors.map(() => []);
-    for (let minute = 0; minute < minutes; minute++) {
-      minuteMean(session, minute).forEach((mean, i) => result[i].push(mean));
+    const result = session.sensors.map(() => new Uint16Array(seconds + 1));
+    for (let second = 0; second <= seconds; second++) {
+      const { counts } = snapshot(session, second);
+      for (let i = 0; i < counts.length; i++) result[i][second] = counts[i];
     }
     return result;
   }
 
-  return { startHour, minutes, seconds, buildSession, snapshot, minuteMean, series, inView };
+  function windowMeans(values, width) {
+    if (width === 1) return values;
+    const means = new Float64Array(Math.ceil(values.length / width));
+    for (let i = 0; i < means.length; i++) {
+      const start = i * width;
+      const end = Math.min(start + width, values.length);
+      let sum = 0;
+      for (let second = start; second < end; second++) sum += values[second];
+      means[i] = sum / (end - start);
+    }
+    return means;
+  }
+
+  return { startHour, minutes, seconds, buildSession, snapshot, series, windowMeans, inView };
 })();

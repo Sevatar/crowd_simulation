@@ -7,16 +7,19 @@
   const scenario = get("scenario");
   const speed = get("speed");
   const slider = get("time");
+  const windowInput = get("sample-window");
   const play = get("play");
   const map = get("map");
   const mapLayer = document.createElement("canvas");
   const cache = new Map();
   const startSecond = (12 - sim.startHour) * 3600;
   const timelineEnd = sim.minutes * 60;
-  const colors = { mean: "#ae501d", reference: "#5d7795", grid: "#dce3dc", text: "#475c50" };
+  const colors = { simulated: "#ae501d", reference: "#5d7795", grid: "#dce3dc", text: "#475c50" };
 
   let area;
   let session;
+  let windowSeconds = 1;
+  let plotted;
   let charts = [];
   let axes;
   let selected = 0;
@@ -173,9 +176,10 @@
     frameSize(chart.cursor);
     const { left, right, top, bottom } = chartLayout(width, height);
     const maximum = axes[index];
+    const units = windowSeconds === 1 ? "1-second headcounts" : windowSeconds + "-second averages";
     chart.cursor.setAttribute("aria-description",
-      formatClock(0, false) + " to " + formatClock(timelineEnd, false) + ", 0 to " + maximum + " people");
-    const px = minute => left + (right - left) * minute / sim.minutes;
+      formatClock(0, false) + " to " + formatClock(timelineEnd, false) + ", 0 to " + maximum + " people, " + units);
+    const px = second => left + (right - left) * second / timelineEnd;
     const py = value => bottom - (bottom - top) * value / maximum;
     context.font = "9px system-ui";
     context.strokeStyle = colors.grid;
@@ -191,29 +195,42 @@
       context.fillText(count, left - 4, y);
     }
     context.textAlign = "center";
-    for (const minute of [0, sim.minutes / 4, sim.minutes / 2, 3 * sim.minutes / 4, sim.minutes]) {
-      const x = px(minute);
+    for (const part of [0, .25, .5, .75, 1]) {
+      const second = timelineEnd * part;
+      const x = px(second);
       context.beginPath();
       context.moveTo(x, top);
       context.lineTo(x, bottom);
       context.stroke();
-      context.fillText(formatClock(minute * 60, false), x + (minute === sim.minutes ? -8 : 0), bottom + 9);
+      context.fillText(formatClock(second, false), x + (part === 1 ? -8 : 0), bottom + 9);
     }
 
     function trace(values, color, dashed = false) {
       context.beginPath();
-      values.forEach((value, minute) => {
-        if (minute === 0) context.moveTo(px(minute), py(value));
-        else context.lineTo(px(minute), py(value));
-      });
+      context.moveTo(left, py(values[0]));
+      // Keep peaks and dips visible when several samples share a screen pixel.
+      const stride = Math.max(1, Math.ceil(values.length / (right - left)));
+      const add = i => context.lineTo(px(i * windowSeconds), py(values[i]));
+      for (let start = 0; start < values.length; start += stride) {
+        const end = Math.min(start + stride, values.length);
+        let low = start;
+        let high = start;
+        for (let i = start + 1; i < end; i++) {
+          if (values[i] < values[low]) low = i;
+          if (values[i] > values[high]) high = i;
+        }
+        add(Math.min(low, high));
+        if (high !== low) add(Math.max(low, high));
+      }
+      context.lineTo(right, py(values.at(-1)));
       context.strokeStyle = color;
       context.lineWidth = dashed ? 0.9 : 1.25;
       context.setLineDash(dashed ? [3, 2] : []);
       context.stroke();
       context.setLineDash([]);
     }
-    trace(session.reference[index], colors.reference, true);
-    trace(session.means[index], colors.mean);
+    trace(plotted.reference[index], colors.reference, true);
+    trace(plotted.simulated[index], colors.simulated);
   }
 
   function formatClock(time, includeSeconds = true) {
@@ -224,18 +241,18 @@
   }
 
   function drawAtTime() {
-    const { counts, people } = sim.snapshot(session.simulated, clock, true);
-    const minute = Math.floor(clock / 60);
-    const rolling = sim.minuteMean(session.simulated, minute, clock % 60);
+    const { people } = sim.snapshot(session.simulated, clock, true);
+    const second = Math.floor(clock);
+    const sample = Math.floor(second / windowSeconds);
     drawMap(people);
     get("active-count").textContent = people.length;
-    slider.value = Math.floor(clock);
+    slider.value = second;
     slider.setAttribute("aria-valuetext", formatClock(clock));
     get("clock").textContent = formatClock(clock);
     charts.forEach((chart, i) => {
-      chart.count.textContent = counts[i];
-      chart.mean.textContent = rolling[i].toFixed(1);
-      chart.ref.textContent = session.reference[i][minute].toFixed(1);
+      chart.count.textContent = session.samples[i][second];
+      if (windowSeconds > 1) chart.mean.textContent = plotted.simulated[i][sample].toFixed(1);
+      chart.ref.textContent = plotted.reference[i][sample].toFixed(windowSeconds === 1 ? 0 : 1);
       const canvas = chart.cursor;
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
@@ -281,11 +298,11 @@
       button.addEventListener("click", () => selectCamera(i));
       const [count, mean, ref] = root.querySelectorAll("strong");
       const [background, cursor] = root.querySelectorAll("canvas");
-      cursor.setAttribute("aria-label", "Camera " + sensor.id + " minute mean chart");
+      cursor.setAttribute("aria-label", "Camera " + sensor.id + " headcount chart");
       cursor.addEventListener("click", event => {
         const { left, right } = chartLayout(cursor.clientWidth, cursor.clientHeight);
         const fraction = (event.offsetX - left) / (right - left);
-        chooseTime(Math.round(fraction * sim.minutes) * 60);
+        chooseTime(Math.round(fraction * timelineEnd));
       });
       return { root, button, count, mean, ref, background, cursor };
     });
@@ -298,13 +315,16 @@
     for (const { value } of scenario.options) {
       const simulated = sim.buildSession(area, value);
       const reference = sim.series(sim.buildSession(area, value, true));
-      data[value] = { simulated, reference, means: sim.series(simulated) };
+      data[value] = { simulated, reference, samples: sim.series(simulated) };
     }
     data.axes = area.sensors.map((_, i) => {
-      const candidates = Object.values(data).flatMap(run => [
-        ...run.reference[i], ...run.means[i]
-      ]);
-      return Math.max(4, 2 * Math.ceil(Math.max(...candidates) / 2));
+      let maximum = 4;
+      for (const run of Object.values(data)) {
+        for (const source of [run.reference[i], run.samples[i]]) {
+          for (const value of source) maximum = Math.max(maximum, value);
+        }
+      }
+      return 2 * Math.ceil(maximum / 2);
     });
     cache.set(area.id, data);
     return data;
@@ -312,6 +332,25 @@
 
   function resize() {
     drawMapLayer();
+    charts.forEach(chartStatic);
+    drawAtTime();
+  }
+
+  function updateWindows() {
+    plotted = {
+      simulated: session.samples.map(values => sim.windowMeans(values, windowSeconds)),
+      reference: session.reference.map(values => sim.windowMeans(values, windowSeconds))
+    };
+    get("simulation-legend").textContent = windowSeconds === 1
+      ? "Simulated headcount"
+      : "Simulated " + windowSeconds + "-second mean";
+    for (const chart of charts) chart.mean.parentElement.hidden = windowSeconds === 1;
+  }
+
+  function chooseWindow(next) {
+    if (next === windowSeconds) return;
+    windowSeconds = next;
+    updateWindows();
     charts.forEach(chartStatic);
     drawAtTime();
   }
@@ -327,6 +366,7 @@
     const data = dataForArea();
     axes = data.axes;
     session = data[scenario.value];
+    updateWindows();
     resize();
   }
 
@@ -359,6 +399,16 @@
   place.addEventListener("change", showArea);
   scenario.addEventListener("change", showArea);
   slider.addEventListener("input", () => chooseTime(+slider.value));
+  windowInput.addEventListener("input", () => {
+    const width = windowInput.valueAsNumber;
+    if (windowInput.validity.valid && Number.isInteger(width)) chooseWindow(width);
+  });
+  windowInput.addEventListener("change", () => {
+    const width = windowInput.valueAsNumber;
+    const next = Number.isFinite(width) ? Math.max(1, Math.min(120, Math.round(width))) : windowSeconds;
+    windowInput.value = next;
+    chooseWindow(next);
+  });
   play.addEventListener("click", () => {
     if (clock >= sim.seconds) chooseTime(0);
     setPlaying(!playing);

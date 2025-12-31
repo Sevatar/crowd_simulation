@@ -14,7 +14,7 @@ body { margin: 0; }
 main { width: min(100% - 54px, 1540px); margin: 0 auto; }
 a { color: var(--green); }
 button, select, input { font: inherit; }
-button, select {
+button, select, .window-control input {
   color: inherit;
   padding: 7px 11px;
   border-radius: 6px;
@@ -82,6 +82,8 @@ p { margin: 3px 0 0; color: var(--muted); }
 #clock { font-size: 17px; font-variant-numeric: tabular-nums; font-weight: 600; }
 
 .series-legend { display: flex; flex-wrap: wrap; gap: 8px 13px; padding: 0 17px 8px; color: var(--muted); font-size: 11px; }
+.window-control { display: grid; justify-items: end; gap: 4px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.window-control input { width: 64px; padding: 4px 6px; font-variant-numeric: tabular-nums; }
 #charts { padding: 0 9px 8px; }
 .camera { border: 1px solid transparent; border-top-color: #e4eae4; padding: 5px 7px; }
 .camera.selected { background: #fff8ed; border-color: #ecc9a7; border-radius: 6px; }
@@ -97,6 +99,7 @@ p { margin: 3px 0 0; color: var(--muted); }
 .camera-title:hover { color: var(--accent); }
 .camera-stats { display: flex; gap: 9px; margin: 0; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .camera-stats span { display: inline-flex; gap: 3px; white-space: nowrap; }
+.camera-stats span[hidden] { display: none; }
 .camera-stats strong { color: #243830; min-width: 2ch; }
 .chart-stack { position: relative; height: 62px; }
 .chart-stack canvas { position: absolute; width: 100%; height: 100%; }

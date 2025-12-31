@@ -65,11 +65,14 @@
         <div class="panel-head">
           <div>
             <h2 id="views-title">Camera counts</h2>
-            <p>People visible at the current time</p>
+            <p>Headcounts sampled every second</p>
           </div>
+          <label class="window-control">Window (seconds)
+            <input id="sample-window" type="number" min="1" max="120" step="1" value="1">
+          </label>
         </div>
         <div class="series-legend">
-          <span><i class="key mean"></i>Simulated minute mean</span>
+          <span><i class="key mean"></i><span id="simulation-legend">Simulated headcount</span></span>
           <span><i class="key reference"></i>Synthetic reference</span>
         </div>
         <div id="charts"></div>
