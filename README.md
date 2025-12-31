@@ -8,6 +8,14 @@ Animate individual pedestrians around obstacles and compare crowd flow across vi
 
 Open [the map explorer](examples/plaza/index.html#quba-avenue) from your local checkout in a modern browser. It runs offline. Choose a location and a Friday or Saturday scenario, then play, change speed, or drag the time slider. Click a camera on the map or in the right panel to highlight its field of view. Each camera shows its live headcount, running minute mean, and a reference curve, with fixed axes when switching days.
 
+## Grand Mosque west forecourt, Makkah
+
+![Grand Mosque west forecourt simulation with a shared crowd, six virtual camera views, and minute-average plots](examples/plaza/haram-west.png)
+
+[Open the Makkah example in your local checkout](examples/plaza/index.html#haram-west).
+
+## All locations
+
 The map explorer includes five locations.
 
 | City | Locations |
