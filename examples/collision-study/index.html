@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Collision avoidance study</title>
+  <link rel="stylesheet" href="study.css">
+  <script src="simulation.js" defer></script>
+  <script src="viewer.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="../../index.html">← Crowd Simulation</a>
+      <div class="intro">
+        <div>
+          <h1>Collision avoidance study</h1>
+          <p>Matched pedestrian arrivals in a 16 m × 4 m corridor.</p>
+        </div>
+        <div class="settings">
+          <label>Arrival rate
+            <select id="density">
+              <option value="quiet">Quiet</option>
+              <option value="busy" selected>Busy</option>
+            </select>
+          </label>
+          <label>Compare with
+            <select id="policy">
+              <option value="reactive">Separation only</option>
+              <option value="predictive" selected>Look-ahead + separation</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <div class="comparison">
+      <section class="panel">
+        <h2 id="baseline-title">No avoidance</h2>
+        <canvas id="baseline-view" aria-label="Animated corridor with no collision avoidance"></canvas>
+        <dl class="stats">
+          <div><dt>Overlap events</dt><dd id="baseline-events">—</dd></div>
+          <div><dt>Completed</dt><dd id="baseline-completed">—</dd></div>
+          <div><dt>Mean crossing</dt><dd id="baseline-crossing">—</dd></div>
+        </dl>
+      </section>
+      <section class="panel">
+        <h2 id="comparison-title">Look-ahead + separation</h2>
+        <canvas id="comparison-view" aria-label="Animated corridor with collision avoidance"></canvas>
+        <dl class="stats">
+          <div><dt>Overlap events</dt><dd id="comparison-events">—</dd></div>
+          <div><dt>Completed</dt><dd id="comparison-completed">—</dd></div>
+          <div><dt>Mean crossing</dt><dd id="comparison-crossing">—</dd></div>
+        </dl>
+      </section>
+    </div>
+
+    <div class="player">
+      <button type="button" id="play">Pause</button>
+      <input id="time" type="range" min="0" max="50" step="0.05" value="0" aria-label="Simulation time">
+      <output id="clock" for="time">0.0 s / 50 s</output>
+    </div>
+    <div class="legend" aria-label="Corridor legend">
+      <span><i class="right"></i>Walking right</span>
+      <span><i class="left"></i>Walking left</span>
+      <span><i class="overlap"></i>Overlapping body discs</span>
+    </div>
+    <p class="note">An overlap event starts when two pedestrian centers come within 0.54 m. Mean crossing time uses completed walks.</p>
+  </main>
+</body>
+</html>
