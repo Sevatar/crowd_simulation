@@ -208,7 +208,6 @@
     function trace(values, color, dashed = false) {
       context.beginPath();
       context.moveTo(left, py(values[0]));
-      // Keep peaks and dips visible when several samples share a screen pixel.
       const stride = Math.max(1, Math.ceil(values.length / (right - left)));
       const add = i => context.lineTo(px(i * windowSeconds), py(values[i]));
       for (let start = 0; start < values.length; start += stride) {

@@ -1,5 +1,3 @@
-"""Convert local OpenStreetMap XML extracts into offline crowd example maps."""
-
 import argparse
 import json
 from pathlib import Path
@@ -82,7 +80,6 @@ def graph_for(space, width, height):
 
 
 def prune(path, space):
-    """Remove unnecessary waypoints when a direct segment remains walkable."""
     i = 0
     result = [path[0]]
     while i < len(path) - 1:
@@ -110,8 +107,6 @@ def make_routes(grid, graph, walking, rng):
                 route.append(int(previous[index, route[-1]]))
             routes.append(prune(grid[route[::-1]], walking))
 
-        # Preserve turns in the wandering route and prefer a direction
-        # other than the one the pedestrian just walked.
         route = [int(source)]
         for _ in range(29):
             last = route[-1]
@@ -136,7 +131,6 @@ def route_samples(routes):
 
 
 def make_sensors(nodes, width, height, buildings, trails, rng):
-    # Select illustrative views that see the generated paths and are spread across the area.
     candidates = rng.choice(len(nodes), min(len(nodes), 100), replace=False)
     headings = np.deg2rad(np.arange(0, 360, 15))
     half_angle = np.deg2rad(40)
@@ -258,6 +252,5 @@ if __name__ == "__main__":
         scene = convert(key, options.extracts / (key + ".osm"), 8171 + 317 * index)
         complete.append(scene)
         print(key, len(scene["routes"]), "through routes,", len(scene["wander"]), "wandering routes", flush=True)
-    marker = "// Map features © OpenStreetMap contributors, ODbL https://www.openstreetmap.org/copyright\n"
     payload = json.dumps(complete, ensure_ascii=False, separators=(",", ":"))
-    options.output.write_text(marker + "globalThis.PLAZA_AREAS = " + payload + ";\n", encoding="utf-8")
+    options.output.write_text("globalThis.PLAZA_AREAS = " + payload + ";\n", encoding="utf-8")

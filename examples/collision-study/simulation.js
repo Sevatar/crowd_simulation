@@ -137,7 +137,6 @@ globalThis.CorridorStudy = (() => {
           w.y = Math.max(radius, Math.min(width - radius, w.y));
           w.vy = 0;
         }
-        // Keep walkers in the corridor at their entry end until they cross.
         w.x = w.direction > 0 ? Math.max(radius, w.x) : Math.min(length - radius, w.x);
         if (w.direction > 0 ? w.x < length - radius : w.x > radius) continue;
         crossingTotal += (step + 1) * dt - w.born;

@@ -51,7 +51,6 @@ globalThis.PlazaSimulation = (() => {
           }
         }
       }
-      // Every interior point of a cell untouched by the outline has the same membership.
       const [left, top, right, bottom] = sensor.bounds.map(Math.floor);
       for (let y = top; y <= bottom; y++) {
         for (let x = left; x <= right; x++) {
